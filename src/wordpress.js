@@ -15,7 +15,7 @@ function getAuthHeader() {
  * Publish a post to WordPress.
  * Returns the published post URL.
  */
-export async function publishToWordPress(article) {
+export async function publishToWordPress(article, featuredMediaId) {
   const categoryId = await resolveCategoryId(article.category);
   const tagIds = await resolveTagIds(article.tags);
 
@@ -35,6 +35,7 @@ export async function publishToWordPress(article) {
       status: 'publish',
       categories: categoryId ? [categoryId] : [],
       tags: tagIds,
+      featured_media: featuredMediaId || 0,
       meta: {
         _yoast_wpseo_metadesc: article.metaDescription,
       },

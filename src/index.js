@@ -3,6 +3,7 @@ import { selectTopic } from './scraper.js';
 import { generateContent } from './generator.js';
 import { publishToWordPress } from './wordpress.js';
 import { publishToLinkedIn } from './linkedin.js';
+import { fetchFeaturedImage } from './image.js';
 
 async function main() {
   console.log('🚀 Westcode Blog Automation Pipeline');
@@ -22,16 +23,22 @@ async function main() {
   // 4. Generate content with Claude
   const { article, linkedinPost } = await generateContent(topic);
 
-  // 5. Publish to WordPress
+  // 5. Fetch featured image from Unsplash
+  let featuredMediaId = null;
+  if (!isDryRun()) {
+    featuredMediaId = await fetchFeaturedImage(article);
+  }
+
+  // 6. Publish to WordPress
   let wpUrl = null;
   if (!isDryRun()) {
-    wpUrl = await publishToWordPress(article);
+    wpUrl = await publishToWordPress(article, featuredMediaId);
   } else {
     console.log('\n🧪 DRY RUN: WordPress publish skipped');
     console.log(`   Would publish: "${article.title}"`);
   }
 
-  // 6. Publish to LinkedIn
+  // 7. Publish to LinkedIn
   let linkedInPublished = false;
   if (!isDryRun() && hasLinkedIn && wpUrl) {
     linkedInPublished = await publishToLinkedIn(linkedinPost, wpUrl);
@@ -40,7 +47,7 @@ async function main() {
     console.log(`   Post preview:\n${linkedinPost.text.slice(0, 200)}...`);
   }
 
-  // 7. Save to published tracker
+  // 8. Save to published tracker
   if (!isDryRun()) {
     savePublished(published, {
       hnId: topic.id,
@@ -52,7 +59,7 @@ async function main() {
     });
   }
 
-  // 8. Write summary
+  // 9. Write summary
   writeSummary({
     hnTitle: topic.title,
     hnUrl: topic.hnUrl,
