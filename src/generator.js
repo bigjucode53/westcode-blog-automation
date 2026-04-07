@@ -1,10 +1,10 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MODEL = 'claude-sonnet-4-6-20250514';
+const MODEL = 'gemini-2.0-flash';
 
 const articleSystemPrompt = readFileSync(
   join(__dirname, '..', 'prompts', 'article-system.md'),
@@ -16,21 +16,21 @@ const linkedinSystemPrompt = readFileSync(
 );
 
 /**
- * Generate blog article + LinkedIn post using Claude API.
+ * Generate blog article + LinkedIn post using Gemini API.
  */
 export async function generateContent(topic) {
-  const client = new Anthropic();
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
   console.log('\n✍️  Generating blog article...');
-  const article = await generateArticle(client, topic);
+  const article = await generateArticle(genAI, topic);
 
   console.log('✍️  Generating LinkedIn post...');
-  const linkedinPost = await generateLinkedInPost(client, topic, article.title);
+  const linkedinPost = await generateLinkedInPost(genAI, topic, article.title);
 
   return { article, linkedinPost };
 }
 
-async function generateArticle(client, topic) {
+async function generateArticle(genAI, topic) {
   const userPrompt = [
     `Écris un article de blog sur le sujet suivant, tiré de Hacker News :`,
     ``,
@@ -43,10 +43,9 @@ async function generateArticle(client, topic) {
     `N'hésite pas à donner ton avis et à contextualiser pour un public francophone.`,
   ].join('\n');
 
-  const result = await callClaude(client, {
+  const result = await callGemini(genAI, {
     system: articleSystemPrompt,
     user: userPrompt,
-    maxTokens: 4000,
     temperature: 0.7,
   });
 
@@ -72,7 +71,7 @@ async function generateArticle(client, topic) {
   return article;
 }
 
-async function generateLinkedInPost(client, topic, articleTitle) {
+async function generateLinkedInPost(genAI, topic, articleTitle) {
   const userPrompt = [
     `Écris un post LinkedIn pour promouvoir cet article de blog :`,
     ``,
@@ -84,10 +83,9 @@ async function generateLinkedInPost(client, topic, articleTitle) {
     `Utilise {ARTICLE_URL} comme placeholder pour le lien.`,
   ].join('\n');
 
-  const result = await callClaude(client, {
+  const result = await callGemini(genAI, {
     system: linkedinSystemPrompt,
     user: userPrompt,
-    maxTokens: 500,
     temperature: 0.8,
   });
 
@@ -103,20 +101,21 @@ async function generateLinkedInPost(client, topic, articleTitle) {
   return post;
 }
 
-async function callClaude(client, { system, user, maxTokens, temperature }) {
-  const response = await client.messages.create({
+async function callGemini(genAI, { system, user, temperature }) {
+  const model = genAI.getGenerativeModel({
     model: MODEL,
-    max_tokens: maxTokens,
-    temperature,
-    system,
-    messages: [{ role: 'user', content: user }],
+    systemInstruction: system,
+    generationConfig: {
+      temperature,
+      responseMimeType: 'application/json',
+    },
   });
 
-  return response.content[0].text;
+  const result = await model.generateContent(user);
+  return result.response.text();
 }
 
 function parseJSON(text, label) {
-  // Try to extract JSON from the response (handle markdown code blocks)
   let jsonStr = text.trim();
 
   // Remove markdown code fences if present
@@ -130,6 +129,6 @@ function parseJSON(text, label) {
   } catch (e) {
     console.error(`❌ Failed to parse ${label} JSON:`);
     console.error(`Raw response (first 500 chars): ${text.slice(0, 500)}`);
-    throw new Error(`Invalid JSON from Claude for ${label}: ${e.message}`);
+    throw new Error(`Invalid JSON from Gemini for ${label}: ${e.message}`);
   }
 }
