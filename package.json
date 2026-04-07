@@ -1,0 +1,19 @@
+{
+  "name": "westcode-blog-automation",
+  "version": "1.0.0",
+  "description": "Pipeline automatisé : HN scraping → Claude AI article → WordPress + LinkedIn publish",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dry-run": "DRY_RUN=true node src/index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0"
+  },
+  "author": "Julien Le Tiec <j.letiec@leb-communication.fr>",
+  "license": "MIT",
+  "private": true
+}
