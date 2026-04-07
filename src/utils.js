@@ -10,7 +10,7 @@ const PUBLISHED_PATH = join(__dirname, '..', 'data', 'published.json');
  * LinkedIn vars are optional — pipeline skips LinkedIn if missing.
  */
 export function validateEnv() {
-  const required = ['GEMINI_API_KEY', 'WP_URL', 'WP_USER', 'WP_APP_PASSWORD'];
+  const required = ['GROQ_API_KEY', 'WP_URL', 'WP_USER', 'WP_APP_PASSWORD'];
   const missing = required.filter((key) => !process.env[key]);
 
   if (missing.length > 0) {

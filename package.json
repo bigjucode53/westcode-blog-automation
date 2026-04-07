@@ -1,7 +1,7 @@
 {
   "name": "westcode-blog-automation",
   "version": "1.0.0",
-  "description": "Pipeline automatisé : HN scraping → Gemini AI article → WordPress + LinkedIn publish",
+  "description": "Pipeline automatisé : HN scraping → Groq AI article → WordPress + LinkedIn publish",
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
@@ -9,9 +9,6 @@
   },
   "engines": {
     "node": ">=18.0.0"
-  },
-  "dependencies": {
-    "@google/generative-ai": "^0.24.1"
   },
   "author": "Julien Le Tiec <j.letiec@leb-communication.fr>",
   "license": "MIT",

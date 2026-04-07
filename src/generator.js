@@ -1,10 +1,10 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MODEL = 'gemini-2.0-flash';
+const MODEL = 'llama-3.3-70b-versatile';
+const GROQ_API = 'https://api.groq.com/openai/v1/chat/completions';
 
 const articleSystemPrompt = readFileSync(
   join(__dirname, '..', 'prompts', 'article-system.md'),
@@ -16,21 +16,19 @@ const linkedinSystemPrompt = readFileSync(
 );
 
 /**
- * Generate blog article + LinkedIn post using Gemini API.
+ * Generate blog article + LinkedIn post using Groq API (Llama 3.3 70B).
  */
 export async function generateContent(topic) {
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
   console.log('\n✍️  Generating blog article...');
-  const article = await generateArticle(genAI, topic);
+  const article = await generateArticle(topic);
 
   console.log('✍️  Generating LinkedIn post...');
-  const linkedinPost = await generateLinkedInPost(genAI, topic, article.title);
+  const linkedinPost = await generateLinkedInPost(topic, article.title);
 
   return { article, linkedinPost };
 }
 
-async function generateArticle(genAI, topic) {
+async function generateArticle(topic) {
   const userPrompt = [
     `Écris un article de blog sur le sujet suivant, tiré de Hacker News :`,
     ``,
@@ -43,10 +41,11 @@ async function generateArticle(genAI, topic) {
     `N'hésite pas à donner ton avis et à contextualiser pour un public francophone.`,
   ].join('\n');
 
-  const result = await callGemini(genAI, {
+  const result = await callGroq({
     system: articleSystemPrompt,
     user: userPrompt,
     temperature: 0.7,
+    maxTokens: 4000,
   });
 
   const article = parseJSON(result, 'article');
@@ -71,7 +70,7 @@ async function generateArticle(genAI, topic) {
   return article;
 }
 
-async function generateLinkedInPost(genAI, topic, articleTitle) {
+async function generateLinkedInPost(topic, articleTitle) {
   const userPrompt = [
     `Écris un post LinkedIn pour promouvoir cet article de blog :`,
     ``,
@@ -83,10 +82,11 @@ async function generateLinkedInPost(genAI, topic, articleTitle) {
     `Utilise {ARTICLE_URL} comme placeholder pour le lien.`,
   ].join('\n');
 
-  const result = await callGemini(genAI, {
+  const result = await callGroq({
     system: linkedinSystemPrompt,
     user: userPrompt,
     temperature: 0.8,
+    maxTokens: 500,
   });
 
   const post = parseJSON(result, 'linkedin');
@@ -101,18 +101,32 @@ async function generateLinkedInPost(genAI, topic, articleTitle) {
   return post;
 }
 
-async function callGemini(genAI, { system, user, temperature }) {
-  const model = genAI.getGenerativeModel({
-    model: MODEL,
-    systemInstruction: system,
-    generationConfig: {
-      temperature,
-      responseMimeType: 'application/json',
+async function callGroq({ system, user, temperature, maxTokens }) {
+  const res = await fetch(GROQ_API, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
     },
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      temperature,
+      max_tokens: maxTokens,
+      response_format: { type: 'json_object' },
+    }),
   });
 
-  const result = await model.generateContent(user);
-  return result.response.text();
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`Groq API error ${res.status}: ${error}`);
+  }
+
+  const data = await res.json();
+  return data.choices[0].message.content;
 }
 
 function parseJSON(text, label) {
@@ -129,6 +143,6 @@ function parseJSON(text, label) {
   } catch (e) {
     console.error(`❌ Failed to parse ${label} JSON:`);
     console.error(`Raw response (first 500 chars): ${text.slice(0, 500)}`);
-    throw new Error(`Invalid JSON from Gemini for ${label}: ${e.message}`);
+    throw new Error(`Invalid JSON from Groq for ${label}: ${e.message}`);
   }
 }
