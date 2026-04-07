@@ -120,6 +120,12 @@ async function callGroq({ system, user, temperature, maxTokens }) {
     }),
   });
 
+  if (res.status === 429) {
+    console.warn('⚠️  Rate limited, waiting 60s and retrying...');
+    await new Promise((r) => setTimeout(r, 60000));
+    return callGroq({ system, user, temperature, maxTokens });
+  }
+
   if (!res.ok) {
     const error = await res.text();
     throw new Error(`Groq API error ${res.status}: ${error}`);
