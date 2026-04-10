@@ -45,15 +45,15 @@ async function generateArticle(topic) {
     system: articleSystemPrompt,
     user: userPrompt,
     temperature: 0.7,
-    maxTokens: 4000,
+    maxTokens: 6000,
   });
 
   const article = parseJSON(result, 'article');
 
-  // Validate
+  // Validate — target is 1000-1400 words (see prompts/article-system.md)
   const wordCount = article.content.replace(/<[^>]+>/g, '').split(/\s+/).length;
-  if (wordCount < 600) {
-    console.warn(`⚠️  Article word count low: ${wordCount} words (min 600)`);
+  if (wordCount < 1000) {
+    console.warn(`⚠️  Article word count low: ${wordCount} words (target: 1000-1400)`);
   }
 
   if (!article.content.includes('wp:')) {
