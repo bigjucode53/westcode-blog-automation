@@ -23,10 +23,18 @@ async function main() {
   // 4. Generate content with Claude
   const { article, linkedinPost } = await generateContent(topic);
 
-  // 5. Fetch featured image from Unsplash
+  // 5. Fetch featured image from Pexels.
+  // Non-blocking: if the image step fails (Pexels down, WP media upload
+  // refused by Cloudflare, etc.), we still publish the article + LinkedIn
+  // post without a featured image rather than losing the whole run.
   let featuredMediaId = null;
   if (!isDryRun()) {
-    featuredMediaId = await fetchFeaturedImage(article);
+    try {
+      featuredMediaId = await fetchFeaturedImage(article);
+    } catch (err) {
+      console.warn(`⚠️  Featured image step failed (non-blocking): ${err.message}`);
+      console.warn('   → Publishing article without a featured image.');
+    }
   }
 
   // 6. Publish to WordPress
@@ -41,10 +49,19 @@ async function main() {
   // 7. Publish to LinkedIn
   let linkedInPublished = false;
   if (!isDryRun() && hasLinkedIn && wpUrl) {
+    // Log the full post text in prod so we have an audit trail of
+    // what was actually posted (useful for debugging + recovery).
+    console.log('\n📄 LinkedIn post content:');
+    console.log('---');
+    console.log(linkedinPost.text.replace('{ARTICLE_URL}', wpUrl));
+    console.log('---');
     linkedInPublished = await publishToLinkedIn(linkedinPost, wpUrl);
   } else if (isDryRun()) {
-    console.log('🧪 DRY RUN: LinkedIn publish skipped');
-    console.log(`   Post preview:\n${linkedinPost.text.slice(0, 200)}...`);
+    console.log('\n🧪 DRY RUN: LinkedIn publish skipped');
+    console.log('📄 LinkedIn post preview (full):');
+    console.log('---');
+    console.log(linkedinPost.text);
+    console.log('---');
   }
 
   // 8. Save to published tracker
